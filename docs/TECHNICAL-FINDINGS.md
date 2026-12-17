@@ -1,39 +1,51 @@
-# Technical findings: far terrain on Starling
+# Technical findings: far terrain on Starling v0.9.3
 
-## Important discovery
+## Verified target
 
-The Starling Preview source at commit `40574922ba36e247d4b83073ba3230d9e66ee9fc` already contains a native far-terrain / LOD pipeline. Its source tree includes:
+- Starling release: `v0.9.3`
+- Release date: 17 December 2026
+- Release commit: `e8f7d1528fd3384287110e52b62f770e0bae0df6`
+- Minecraft target: Java 26.3
+- Native mod package: `.smod`
+- Native mods are built for the exact Starling/Sunrise build and compiled on-device through Options > Mods > Compile (64-bit ARM Android).
 
-- `crates/sunrise-client-render/src/lod.rs` — bounded voxel-column terrain beyond resident chunks.
-- `crates/sunrise-level/src/lod_data.rs` — portable far-terrain columns, spans, tile keys, and zoom aim.
-- `crates/sunrise-sim/src/lod_net/` — LOD networking.
-- `crates/sunrise-level/src/lod_data/cache.rs` — far-terrain cache.
-- `crates/sunrise-client-gameplay/src/game/world/far_terrain_edits.rs` — edits to far terrain.
-- `crates/sunrise-client-render/src/lod/mesh.rs` and `packed.rs` — LOD mesh generation and packed representation.
+Official release: https://github.com/starling-client/starling/releases/tag/v0.9.3
+Creator guide: https://github.com/starling-client/starling/blob/v0.9.3/docs/creators/mods.md
 
-The Starling sync-3 API note also explicitly says the far-terrain implementation was retained in Starling.
+## Far-terrain engine exists in the target source
+
+The v0.9.3 source still contains Starling/Sunrise's native far-terrain LOD renderer:
+
+- `crates/sunrise-client-render/src/lod.rs` — far-terrain sampling, planning, caching and worker coordination.
+- `crates/sunrise-client-render/src/lod/mesh.rs` — far-terrain mesh generation.
+- `crates/sunrise-client-render/src/gfx/lod.rs` — GPU tile storage, visibility and drawing.
+- `crates/sunrise-level/src/lod_data.rs` — portable columns, spans, tile keys and zoom-aim data.
+
+This was checked against the actual `v0.9.3` tag, not inferred from the older Starling Preview commit.
 
 ## What this means for this project
 
-A separate mod should not blindly duplicate the renderer or attempt to call private renderer internals. The correct next step is to determine whether the target Starling Preview exposes configuration or supported hooks for the built-in LOD system. If it does, this project can provide a small settings/control mod. If it does not, a true standalone Distant Horizons-style renderer would need a supported Sunrise rendering extension or a Starling engine change; pretending a normal `.smod` can access private GPU internals would be misleading.
+The target already has a Distant-Horizons-like far-terrain system internally. The best first implementation to investigate is a native mod that exposes or adjusts supported existing LOD settings, if the public mod API provides a safe hook. A separate renderer should not be duplicated until the API and renderer ownership boundaries are understood.
+
+The presence of private renderer code does not by itself mean an ordinary `.smod` can access it. The public mod vocabulary and current hooks must be checked before promising a working control mod. Do not ship a dummy `.smod` that only changes a menu label.
+
+## v0.9.3 modding facts
+
+The v0.9.3 creator guide confirms:
+
+- Starling uses Sunrise's native mod API, `cargo sunrise-mod`, and `.smod` packages.
+- Native mods are Rust code and compile on 64-bit ARM phones using Options > Mods > Compile.
+- Starling v0.9.3's store build service supports native mods that change input, HUD, chat or camera, and mods with their own modules.
+- Native mods must be rebuilt against the SDK for the Starling update they run on.
 
 ## Phone-first constraints
 
-Any implementation must keep sampling and meshing off the render thread, cap worker counts and memory, and avoid sustained high GPU/CPU load on Android.
+Any implementation must keep sampling and meshing off the render thread, cap worker counts and memory, and avoid sustained high GPU/CPU load on Android. Test with the stats overlay and monitor FPS, memory and temperature.
 
 ## Sources
 
-- Starling commit: https://github.com/starling-client/starling/commit/40574922ba36e247d4b83073ba3230d9e66ee9fc
-- Starling mod guide: https://github.com/starling-client/starling/blob/sync-sunrise-1/docs/creators/mods.md
-- Sunrise native mod guide: https://github.com/sunrise-org/sunrise/blob/main/docs/modding/src/start/first-mod.md
-
-## Mod control check (2026-12-17)
-
-Inspected the Starling source at `40574922ba36e247d4b83073ba3230d9e66ee9fc`.
-
-- The native renderer has a dedicated far-terrain LOD pipeline (`sunrise-client-render/src/lod.rs`, `gfx/lod.rs`) and a distance parameter used by its LOD planner.
-- The renderer draws far tiles through its own GPU terrain arenas and passes.
-- The inspected Sunrise vocabulary APIs for terrain drawing and client options do not expose a far-terrain LOD control or a way to inject tiles into the native LOD pipeline.
-- The ordinary render-distance option is not the same thing as the far-terrain distance.
-
-Conclusion: a standalone Sunrise `.smod` cannot be honestly presented as a Distant Horizons renderer or LOD-distance controller using the inspected public API. The viable implementation path is a Starling engine fork/patch that exposes a supported setting or hook for its existing LOD pipeline. Do not ship a dummy `.smod` that only changes a menu label.
+- Starling v0.9.3 release: https://github.com/starling-client/starling/releases/tag/v0.9.3
+- Starling v0.9.3 creator mod guide: https://github.com/starling-client/starling/blob/v0.9.3/docs/creators/mods.md
+- Starling v0.9.3 far-terrain source: https://github.com/starling-client/starling/blob/v0.9.3/crates/sunrise-client-render/src/lod.rs
+- Starling v0.9.3 LOD GPU renderer: https://github.com/starling-client/starling/blob/v0.9.3/crates/sunrise-client-render/src/gfx/lod.rs
+- Starling v0.9.3 LOD data: https://github.com/starling-client/starling/blob/v0.9.3/crates/sunrise-level/src/lod_data.rs
