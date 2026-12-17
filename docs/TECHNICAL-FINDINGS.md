@@ -26,3 +26,14 @@ Any implementation must keep sampling and meshing off the render thread, cap wor
 - Starling commit: https://github.com/starling-client/starling/commit/40574922ba36e247d4b83073ba3230d9e66ee9fc
 - Starling mod guide: https://github.com/starling-client/starling/blob/sync-sunrise-1/docs/creators/mods.md
 - Sunrise native mod guide: https://github.com/sunrise-org/sunrise/blob/main/docs/modding/src/start/first-mod.md
+
+## Mod control check (2026-12-17)
+
+Inspected the Starling source at `40574922ba36e247d4b83073ba3230d9e66ee9fc`.
+
+- The native renderer has a dedicated far-terrain LOD pipeline (`sunrise-client-render/src/lod.rs`, `gfx/lod.rs`) and a distance parameter used by its LOD planner.
+- The renderer draws far tiles through its own GPU terrain arenas and passes.
+- The inspected Sunrise vocabulary APIs for terrain drawing and client options do not expose a far-terrain LOD control or a way to inject tiles into the native LOD pipeline.
+- The ordinary render-distance option is not the same thing as the far-terrain distance.
+
+Conclusion: a standalone Sunrise `.smod` cannot be honestly presented as a Distant Horizons renderer or LOD-distance controller using the inspected public API. The viable implementation path is a Starling engine fork/patch that exposes a supported setting or hook for its existing LOD pipeline. Do not ship a dummy `.smod` that only changes a menu label.
